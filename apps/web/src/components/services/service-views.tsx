@@ -42,7 +42,9 @@ export function FxExchangeView() {
 
       <section className="section-screen bg-white">
         <div className="container-content">
-          <h2 className="text-center text-h2 font-bold text-green-900">מגוון מטבעות, מגוון יעדים</h2>
+          <h2 className="text-center text-h2 font-bold text-green-900">
+            מגוון מטבעות, מגוון יעדים
+          </h2>
           <ul className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 lg:gap-x-6 lg:gap-y-8">
             {currencies.map((item) => (
               <li
@@ -59,7 +61,9 @@ export function FxExchangeView() {
                   />
                 </div>
                 <p className="mt-2 text-caption text-gold-700">{item.name}</p>
-                {item.place ? <p className="text-caption font-bold text-gold-700">{item.place}</p> : null}
+                {item.place ? (
+                  <p className="text-caption font-bold text-gold-700">{item.place}</p>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -138,8 +142,8 @@ export function TransfersView() {
             ומהירה.
           </p>
           <p>
-            אנו עובדים עם חברות בינלאומיות מובילות בתחום, בהן RIA, CONTACT, CRONAPAY, Welsend, Neena,
-            WFS, BDO Remit, המפעילות רשתות של נקודות שירות ברחבי העולם
+            אנו עובדים עם חברות בינלאומיות מובילות בתחום, בהן RIA, CONTACT, CRONAPAY, Welsend,
+            Neena, WFS, BDO Remit, המפעילות רשתות של נקודות שירות ברחבי העולם
           </p>
           <p className="text-title font-bold">
             צריכים לשלוח או לקבל כסף מחו״ל? פנו אלינו ונשמח לעזור לכם למצוא את פתרון ההעברה המתאים
@@ -300,16 +304,16 @@ export function PrepaidView() {
           <p className="text-title font-bold text-green-900">
             עם האפליקציה הנלווית לכרטיס תוכלו לנהל את השימוש בו בצורה פשוטה ונוחה:
           </p>
-          <ul className="mt-8 grid gap-6 md:grid-cols-3 md:gap-8">
-            <li className="rounded-card border border-gold-500 bg-white px-5 py-6 text-center md:aspect-[319/207]">
+          <ul className="mx-auto mt-8 grid max-w-[1075px] justify-items-center gap-6 md:grid-cols-3 md:gap-8 lg:gap-[59px]">
+            <li className="flex w-full max-w-[319px] flex-col justify-center rounded-card border border-gold-500 bg-white px-5 py-6 text-center md:aspect-[319/207]">
               <h3 className="text-title font-bold text-green-900">בדיקת יתרה:</h3>
               <p className="mt-2 text-body">צפייה בסכום שנותר בכרטיס וזמין לשימוש.</p>
             </li>
-            <li className="rounded-card border border-gold-500 bg-white px-5 py-6 text-center md:aspect-[319/207]">
+            <li className="flex w-full max-w-[319px] flex-col justify-center rounded-card border border-gold-500 bg-white px-5 py-6 text-center md:aspect-[319/207]">
               <h3 className="text-title font-bold text-green-900">טעינת הכרטיס:</h3>
               <p className="mt-2 text-body">הוספת כסף בהתאם לאפשרויות הטעינה הזמינות.</p>
             </li>
-            <li className="rounded-card border border-gold-500 bg-white px-5 py-6 text-center md:aspect-[319/207]">
+            <li className="flex w-full max-w-[319px] flex-col justify-center rounded-card border border-gold-500 bg-white px-5 py-6 text-center md:aspect-[319/207]">
               <h3 className="text-title font-bold text-green-900">מעקב</h3>
               <p className="mt-2 text-body">
                 היסטורית פעילות
@@ -364,7 +368,13 @@ export function BusinessFxView() {
       <section id="importers" className="section-screen bg-white">
         <div className="container-content grid items-center gap-8 lg:grid-cols-2 lg:gap-12">
           <div className="relative aspect-[330/452] overflow-hidden rounded-card border-2 border-gold-500">
-            <Image src="/services/business/importers.png" alt="" fill className="object-cover" sizes="(min-width: 1024px) 330px, 100vw" />
+            <Image
+              src="/services/business/importers.png"
+              alt=""
+              fill
+              className="object-cover"
+              sizes="(min-width: 1024px) 330px, 100vw"
+            />
           </div>
           <div>
             <p className="text-title font-bold text-gold-700">יבואנים</p>
@@ -372,7 +382,10 @@ export function BusinessFxView() {
             <div className="mt-4 space-y-3 text-body leading-relaxed">
               <p>יבוא סחורות מחו״ל מחייב עסקים רבים לשלם לספקים במטבע חוץ.</p>
               <p>בין אם מדובר ברכישות שוטפות ובין אם בעסקאות בהיקפים משמעותיים,</p>
-              <p>המרת המט״ח היא חלק בלתי נפרד מהפעילות העסקית, ולשער ההמרה יש השפעה על העלות הכוללת של הרכישה.</p>
+              <p>
+                המרת המט״ח היא חלק בלתי נפרד מהפעילות העסקית, ולשער ההמרה יש השפעה על העלות הכוללת
+                של הרכישה.
+              </p>
               <p>רוכשים מט״ח לצורך תשלום לספקים בחו״ל? חדר העסקאות VIP של שילן עומד לרשותכם.</p>
             </div>
           </div>
@@ -437,17 +450,17 @@ export function CheckDiscountingView() {
               ולקוחות.
             </p>
             <p className="mt-3 text-body leading-relaxed">
-              בשילן שירותי המרה בע״מ אנו מציעים שירות ניכיון שיקים מסחריים, המאפשר לעסקים לקבל את תמורת
-              השיקים לפני מועד פירעונם, ולשפר את הגמישות בניהול תזרים המזומנים
+              בשילן שירותי המרה בע״מ אנו מציעים שירות ניכיון שיקים מסחריים, המאפשר לעסקים לקבל את
+              תמורת השיקים לפני מועד פירעונם, ולשפר את הגמישות בניהול תזרים המזומנים
             </p>
           </div>
 
           <div className="me-auto mt-16 w-full max-w-3xl lg:mt-24">
             <h2 className="text-h2 font-bold">למה כדאי לבצע ניכיון שיקים מסחריים?</h2>
             <p className="mt-4 text-body leading-relaxed">
-              קבלת תשלומים בשיקים דחויים היא חלק משגרת העבודה של עסקים רבים, אך ההמתנה לפירעונם עלולה
-              ליצור פערים בתזרים המזומנים. באמצעות ניכיון שיקים ניתן להקדים את קבלת הכספים ולהתאים את
-              זמינות המזומנים לצורכי העסק.
+              קבלת תשלומים בשיקים דחויים היא חלק משגרת העבודה של עסקים רבים, אך ההמתנה לפירעונם
+              עלולה ליצור פערים בתזרים המזומנים. באמצעות ניכיון שיקים ניתן להקדים את קבלת הכספים
+              ולהתאים את זמינות המזומנים לצורכי העסק.
             </p>
             <p className="mt-6 text-title font-bold">היתרונות המרכזיים של ניכיון שיקים:</p>
           </div>
