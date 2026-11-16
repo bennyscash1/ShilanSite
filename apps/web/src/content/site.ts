@@ -31,6 +31,8 @@ export const headerCta: NavLink = { label: "לקבלת הצעת מחיר", href:
 
 export const contact = {
   phone: "02-9928881",
+  /** Click-to-call target for `phone` (E.164). */
+  phoneHref: "tel:+97229928881",
   fax: "02-9928883",
   email: "office@shilan.co.il",
   // Click-to-chat button on shilan.co.il (number 972506554660, label "לעוזר הדיגיטלי שלנו").

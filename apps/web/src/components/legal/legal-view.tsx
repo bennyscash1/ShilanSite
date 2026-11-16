@@ -1,5 +1,5 @@
 import { SectionHeading } from "@shilan/ui/components/section-heading";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { contact } from "@/content/site";
 import { accessibilityStatement, privacyPolicy } from "@/content/legal";
 
@@ -26,6 +26,21 @@ function Prose({ children }: { children: ReactNode }) {
   );
 }
 
+/** Renders copy as-is, turning each mention of the site phone number into a tel: link. */
+function WithPhoneLink({ text }: { text: string }) {
+  const parts = text.split(contact.phone);
+  return parts.map((part, i) => (
+    <Fragment key={i}>
+      {part}
+      {i < parts.length - 1 && (
+        <a href={contact.phoneHref} className="text-gold-700 underline underline-offset-4" dir="ltr">
+          {contact.phone}
+        </a>
+      )}
+    </Fragment>
+  ));
+}
+
 export function PrivacyView() {
   return (
     <main id="main">
@@ -36,14 +51,16 @@ export function PrivacyView() {
           <section key={section.title} className="space-y-3">
             <h2 className="text-h3 font-bold text-green-900">{section.title}</h2>
             {section.paragraphs.map((paragraph) => (
-              <p key={paragraph}>{paragraph}</p>
+              <p key={paragraph}>
+                <WithPhoneLink text={paragraph} />
+              </p>
             ))}
           </section>
         ))}
         <p>
           אפשר גם להתקשר אל{" "}
           <a
-            href={`tel:${contact.phone}`}
+            href={contact.phoneHref}
             className="text-gold-700 underline underline-offset-4"
             dir="ltr"
           >
@@ -119,7 +136,7 @@ export function AccessibilityView() {
           <p>
             טלפון:{" "}
             <a
-              href={`tel:${contact.phone}`}
+              href={contact.phoneHref}
               className="text-gold-700 underline-offset-4 hover:underline"
               dir="ltr"
             >

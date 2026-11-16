@@ -117,7 +117,7 @@ export function SiteFooter() {
                   <li>
                     {footer.phoneLabel}{" "}
                     <a
-                      href={`tel:${contact.phone}`}
+                      href={contact.phoneHref}
                       className="inline-block py-0.5 hover:underline"
                       dir="ltr"
                     >

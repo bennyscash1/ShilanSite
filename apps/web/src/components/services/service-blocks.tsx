@@ -58,7 +58,7 @@ export function CallVip() {
             צרו קשר עם חדר עסקאות VIP לבירור אפשרויות ההמרה המתאימות לפעילות העסקית שלכם.
           </p>
           <Button asChild className="mt-8">
-            <a href={`tel:${contact.phone}`}>חייגו עכשיו</a>
+            <a href={contact.phoneHref}>חייגו עכשיו</a>
           </Button>
         </div>
         <ul className="mx-auto mt-12 grid max-w-5xl gap-10 text-center text-green-900 sm:grid-cols-3">
