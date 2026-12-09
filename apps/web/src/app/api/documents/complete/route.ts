@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { siteUrl } from "@/config/site";
 import { documentsCopy as t } from "@/content/documents";
+import { trackServerEvent } from "@/lib/analytics/store";
 import { customerKindLabel } from "@/lib/documents/files";
 import { fromDocumentError, isUser, jsonError, jsonOk, requireApiUser } from "@/lib/documents/http";
 import { completeUpload, getCustomer } from "@/lib/documents/store";
@@ -27,6 +28,7 @@ export async function POST(request: Request) {
 
   try {
     const document = await completeUpload(user.uid, parsed.data.token);
+    await trackServerEvent("document_upload", "/signup", document.customerType);
     try {
       const customer = await getCustomer(user.uid);
       const kind = customer?.profile.customerType ?? document.customerType;

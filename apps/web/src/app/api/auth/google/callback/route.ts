@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { authConfig, isGoogleConfigured } from "@/config/auth";
+import { trackServerEvent } from "@/lib/analytics/store";
 import { signInWithGoogleIdToken } from "@/lib/auth/identity";
 import { isAuthConfigured, safeNext, startSession } from "@/lib/auth/session";
 import { ensureGoogleProfile } from "@/lib/auth/users";
@@ -53,6 +54,7 @@ export async function GET(req: NextRequest) {
     );
     await startSession(result.idToken, profile.displayName);
     if (profile.created) {
+      await trackServerEvent("signup_complete", "/register", "google");
       try {
         await notifyInquiry({
           name: profile.displayName,

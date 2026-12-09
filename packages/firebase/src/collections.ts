@@ -15,6 +15,10 @@ export const COLLECTIONS = {
   rateOverrides: "rateOverrides",
   /** Rate-limit counters for public endpoints. */
   rateLimits: "rateLimits",
+  /** analyticsDaily/{YYYY-MM-DD}: first-party analytics counters for one day (Israel time). */
+  analyticsDaily: "analyticsDaily",
+  /** Raw analytics events for the admin activity feed. Expire via a TTL policy on `expiresAt`. */
+  analyticsEvents: "analyticsEvents",
 } as const;
 
 /** Subcollections under users/{uid}. */

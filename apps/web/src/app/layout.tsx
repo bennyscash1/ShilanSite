@@ -5,6 +5,7 @@ import type { Metadata, Viewport } from "next";
 import { Heebo } from "next/font/google";
 import Script from "next/script";
 import type { ReactNode } from "react";
+import { SiteTracker } from "@/components/analytics/site-tracker";
 import { NagishliToolbar } from "@/components/layout/nagishli-toolbar";
 import { siteUrl } from "@/config/site";
 import { uiStrings } from "@/content/ui-strings";
@@ -52,6 +53,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <NagishliToolbar />
         <Analytics />
         <SpeedInsights />
+        {/* First-party event tracking for the admin analytics tab (renders nothing; skips /admin). */}
+        <SiteTracker />
       </body>
     </html>
   );
