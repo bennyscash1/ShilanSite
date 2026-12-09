@@ -1,4 +1,6 @@
 import { DirectionProvider } from "@shilan/ui/components/direction-provider";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata, Viewport } from "next";
 import { Heebo } from "next/font/google";
 import Script from "next/script";
@@ -48,6 +50,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {/* Header and footer live in app/(site)/layout.tsx so /admin has its own chrome. */}
         <DirectionProvider>{children}</DirectionProvider>
         <NagishliToolbar />
+        <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );
