@@ -1,8 +1,11 @@
 import { DirectionProvider } from "@shilan/ui/components/direction-provider";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata, Viewport } from "next";
 import { Heebo } from "next/font/google";
 import Script from "next/script";
 import type { ReactNode } from "react";
+import { SiteTracker } from "@/components/analytics/site-tracker";
 import { NagishliToolbar } from "@/components/layout/nagishli-toolbar";
 import { siteUrl } from "@/config/site";
 import { uiStrings } from "@/content/ui-strings";
@@ -48,6 +51,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {/* Header and footer live in app/(site)/layout.tsx so /admin has its own chrome. */}
         <DirectionProvider>{children}</DirectionProvider>
         <NagishliToolbar />
+        <Analytics />
+        <SpeedInsights />
+        {/* First-party event tracking for the admin analytics tab (renders nothing; skips /admin). */}
+        <SiteTracker />
       </body>
     </html>
   );

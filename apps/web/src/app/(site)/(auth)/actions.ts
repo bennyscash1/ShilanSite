@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { authConfig } from "@/config/auth";
+import { trackServerEvent } from "@/lib/analytics/store";
 import { signupKindLabel } from "@/lib/leads/parse";
 import { notifyInquiry, sendPasswordResetEmail } from "@/lib/mail/notify";
 import { MailError } from "@/lib/mail/send";
@@ -139,6 +140,7 @@ export async function registerAction(_prev: RegisterState, formData: FormData): 
     } catch (error) {
       console.error("[mail] registration notice failed", error);
     }
+    await trackServerEvent("signup_complete", "/register", "password");
     const result = await signInWithPassword(data.email, data.password);
     await startSession(result.idToken, data.displayName);
   } catch (error) {

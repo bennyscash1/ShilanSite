@@ -31,6 +31,12 @@ export default async function AdminLayout({ children }: { children: ReactNode })
                 ניהול לקוחות
               </Link>
               <Link
+                href="/admin/analytics"
+                className="rounded-control px-3 py-2 hover:bg-green-900/5"
+              >
+                אנליטיקות
+              </Link>
+              <Link
                 href="/blog"
                 target="_blank"
                 className="rounded-control px-3 py-2 hover:bg-green-900/5"

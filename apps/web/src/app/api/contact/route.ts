@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { trackServerEvent } from "@/lib/analytics/store";
 import { audienceLabel, parseContact } from "@/lib/leads/parse";
 import { notifyInquiry } from "@/lib/mail/notify";
 import { MailError } from "@/lib/mail/send";
@@ -19,6 +20,14 @@ function clientIp(request: Request): string {
     request.headers.get("x-real-ip") ||
     "unknown"
   );
+}
+
+function pagePath(pageUrl: string | undefined): string {
+  try {
+    return pageUrl ? new URL(pageUrl).pathname : "/";
+  } catch {
+    return "/";
+  }
 }
 
 export async function POST(request: Request) {
@@ -52,5 +61,6 @@ export async function POST(request: Request) {
     return json({ ok: false, message }, 502);
   }
 
+  await trackServerEvent("contact_form_success", pagePath(parsed.data.pageUrl), audienceLabel[parsed.data.audience]);
   return json({ ok: true });
 }
