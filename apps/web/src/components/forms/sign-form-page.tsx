@@ -14,10 +14,12 @@ import {
 } from "@/lib/forms/registry";
 import { SignForm } from "./sign-form";
 import { SignFormBasic } from "./sign-form-basic";
+import { SignFormDoc } from "./sign-form-doc";
 
 /**
  * Shared page for a fill-and-sign document. `slug` is the form's own slug (for example "kyc");
- * the variant picks the layout and the route (/kyc for the wizard, /kyc-basic for one page).
+ * the variant picks the layout and the route (/kyc for the wizard, /kyc-basic for one page,
+ * /kyc-doc for the replica of the paper document).
  */
 
 export function signFormStaticParams(slug: string) {
@@ -81,13 +83,18 @@ export async function SignFormPage({
 
       <section className="section-screen bg-cream-50">
         <div className="container-content">
-          <div className="mx-auto w-full max-w-3xl">
-            {variant === "basic" ? (
-              <SignFormBasic {...formProps} />
-            ) : (
-              <SignForm {...formProps} draftScope={user.uid} />
-            )}
-          </div>
+          {variant === "doc" ? (
+            // The paper sheet sets its own A4-like width.
+            <SignFormDoc {...formProps} />
+          ) : (
+            <div className="mx-auto w-full max-w-3xl">
+              {variant === "basic" ? (
+                <SignFormBasic {...formProps} />
+              ) : (
+                <SignForm {...formProps} draftScope={user.uid} />
+              )}
+            </div>
+          )}
         </div>
       </section>
     </main>

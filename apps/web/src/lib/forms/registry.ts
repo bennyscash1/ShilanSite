@@ -19,15 +19,20 @@ export function getSignFormFor(customerType: string, slug: string): RegisteredFo
 }
 
 /**
- * Each form is offered in two layouts on the same data, schema and API:
+ * Each form is offered in three layouts on the same data, schema and API:
  * - "wizard": one page per section (/signup/{type}/{slug}),
- * - "basic": every section on a single page (/signup/{type}/{slug}-basic).
+ * - "basic": every section on a single page (/signup/{type}/{slug}-basic),
+ * - "doc": filled in place on a replica of the original paper document (/signup/{type}/{slug}-doc).
  */
-export type SignFormVariant = "wizard" | "basic";
+export type SignFormVariant = "wizard" | "basic" | "doc";
 
-export const signFormVariants: readonly SignFormVariant[] = ["wizard", "basic"];
+export const signFormVariants: readonly SignFormVariant[] = ["wizard", "basic", "doc"];
 
-const variantSuffix: Record<SignFormVariant, string> = { wizard: "", basic: "-basic" };
+const variantSuffix: Record<SignFormVariant, string> = {
+  wizard: "",
+  basic: "-basic",
+  doc: "-doc",
+};
 
 /** Route segment for a form layout, for example "kyc" or "kyc-basic". */
 export function signFormRouteSlug(

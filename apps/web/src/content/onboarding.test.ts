@@ -14,6 +14,10 @@ describe("onboarding links", () => {
         slug: "private",
         documents: [
           {
+            label: "טופס הכרת לקוח - מילוי מסמך מקור",
+            href: "/signup/private/kyc-doc",
+          },
+          {
             label: "טופס הכרת לקוח - מסמך בסיסי",
             href: "/signup/private/kyc-basic",
           },
@@ -105,6 +109,7 @@ describe("onboarding links", () => {
       customer.documents.filter((document) => document.href.startsWith("/")),
     );
     expect(internal.map((document) => document.href)).toEqual([
+      "/signup/private/kyc-doc",
       "/signup/private/kyc-basic",
       "/signup/private/kyc",
     ]);
@@ -116,16 +121,24 @@ describe("onboarding links", () => {
     }
   });
 
-  it("offers the private KYC form as a basic row followed by a designed row, both one form", () => {
-    const [basic, designed] = getCustomerType("private")!.documents;
-    expect(basic?.label).toBe("טופס הכרת לקוח - מסמך בסיסי");
-    expect(designed?.label).toBe("טופס הכרת לקוח - מסמך מעוצב");
+  it("offers the private KYC form as three rows (source document, basic, designed), one form", () => {
+    const documents = getCustomerType("private")!.documents;
+    expect(documents.slice(0, 3).map((document) => document.label)).toEqual([
+      "טופס הכרת לקוח - מילוי מסמך מקור",
+      "טופס הכרת לקוח - מסמך בסיסי",
+      "טופס הכרת לקוח - מסמך מעוצב",
+    ]);
+    expect(documents).toHaveLength(7);
+    expect(documents.slice(3).every((document) => document.href.startsWith("https://"))).toBe(true);
+    const docRoute = getSignFormRoute("private", "kyc-doc");
     const basicRoute = getSignFormRoute("private", "kyc-basic");
     const wizardRoute = getSignFormRoute("private", "kyc");
+    expect(docRoute?.variant).toBe("doc");
     expect(basicRoute?.variant).toBe("basic");
     expect(wizardRoute?.variant).toBe("wizard");
+    expect(docRoute?.form).toBe(wizardRoute?.form);
     expect(basicRoute?.form).toBe(wizardRoute?.form);
-    expect(basicRoute?.form.definition.id).toBe("kyc-private");
+    expect(docRoute?.form.definition.id).toBe("kyc-private");
   });
 
   it("names the KYC form once in the private page's first-step sentence", () => {
