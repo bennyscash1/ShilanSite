@@ -13,13 +13,15 @@
  *   בנכס פיננסי ונותני שירותי אשראי), תשע"ח-2018
  *   https://www.nevo.co.il/law_html/law00/154372.htm
  *
- * Documents are uploaded on this site. The form links stay on iForms.
- * One iForms address is shared by the three "מקבל שירות" forms;
+ * Documents are uploaded on this site. The private customer's "טופס הכרת לקוח" is filled and
+ * signed on this site too (/signup/private/kyc, see lib/forms); the other form links stay on
+ * iForms. One iForms address is shared by the three "מקבל שירות" forms;
  * the label on each page is kept as published.
  */
 
 export type OnboardingDocument = {
   label: string;
+  /** A site path ("/signup/...") opens in the same tab; an iForms URL opens in a new tab. */
   href: string;
 };
 
@@ -87,7 +89,8 @@ export const customerTypes: CustomerType[] = [
     documents: [
       {
         label: "טופס הכרת לקוח",
-        href: "https://flow.iforms.co.il/Show_form/3v9daiduoosg8gg4c8kk4swcoso44k",
+        // Filled and signed on this site.
+        href: "/signup/private/kyc",
       },
       {
         label: "טופס הסכם מסגרת אשראי לניכיון שיקים - יחיד",

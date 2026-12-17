@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { getSignFormFor } from "@/lib/forms/registry";
 import { customerTypes } from "./onboarding";
 
 describe("onboarding links", () => {
-  it("keeps the live form addresses, including the KYC form", () => {
+  it("keeps the live form addresses, with the private KYC form on this site", () => {
     expect(
       customerTypes.map((customer) => ({
         slug: customer.slug,
@@ -14,7 +15,7 @@ describe("onboarding links", () => {
         documents: [
           {
             label: "טופס הכרת לקוח",
-            href: "https://flow.iforms.co.il/Show_form/3v9daiduoosg8gg4c8kk4swcoso44k",
+            href: "/signup/private/kyc",
           },
           {
             label: "טופס הסכם מסגרת אשראי לניכיון שיקים - יחיד",
@@ -93,5 +94,16 @@ describe("onboarding links", () => {
         ],
       },
     ]);
+  });
+
+  it("points every internal form link at a page that exists", () => {
+    const internal = customerTypes.flatMap((customer) =>
+      customer.documents.filter((document) => document.href.startsWith("/")),
+    );
+    expect(internal.map((document) => document.href)).toEqual(["/signup/private/kyc"]);
+    for (const document of internal) {
+      const [, , type, slug] = document.href.split("/");
+      expect(getSignFormFor(type ?? "", slug ?? "")).toBeDefined();
+    }
   });
 });

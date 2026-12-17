@@ -6,6 +6,7 @@ import { documentsCopy as t } from "@/content/documents";
 import { requireAdmin } from "@/lib/admin/session";
 import {
   customerKindLabel,
+  docTypeLabel,
   documentStatusLabel,
   formatDocumentDate,
   formatDocumentSize,
@@ -96,7 +97,7 @@ export default async function AdminCustomerPage({ params }: Props) {
                 {" · "}
                 {formatDocumentSize(document.size)}
                 {document.uploadedAt ? ` · ${formatDocumentDate(document.uploadedAt)}` : ""}
-                {document.docType ? ` · ${document.docType}` : ""}
+                {document.docType ? ` · ${docTypeLabel(document.docType)}` : ""}
               </p>
               <p className="mt-3 flex flex-wrap gap-4 text-caption font-bold">
                 <a

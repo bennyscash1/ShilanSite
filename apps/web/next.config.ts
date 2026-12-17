@@ -12,6 +12,10 @@ const nextConfig: NextConfig = {
     // Blog images uploaded through the admin panel (Vercel Blob, public store).
     remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com" }],
   },
+  // Fill-and-sign PDFs read their template and font from disk at runtime (lib/forms/pdf/kit.ts).
+  outputFileTracingIncludes: {
+    "/api/forms/*": ["./assets/forms/**/*", "./assets/fonts/**/*"],
+  },
   experimental: {
     serverActions: {
       // Admin image uploads (4MB max, plus multipart overhead). Vercel's request limit is 4.5MB.

@@ -34,8 +34,8 @@ export type SignInProvider = "password" | "google";
 export type CustomerKind = "private" | "osek" | "corporation";
 
 /**
- * Lifecycle of a stored file. `uploaded` is the only status the site sets today.
- * `pending_signature` and `signed` are reserved for a later fill-and-sign flow.
+ * Lifecycle of a stored file. `uploaded` is a customer upload; `signed` is a PDF the site
+ * generated from a form the customer filled and signed. `pending_signature` is reserved.
  */
 export type DocumentStatus = "uploaded" | "pending_signature" | "signed";
 
@@ -64,9 +64,22 @@ export interface CustomerDocumentRecord {
   /** ISO-8601 */
   uploadedAt: string;
   status: DocumentStatus;
-  /** Future fill-and-sign form key, for example "kyc". */
+  /** Fill-and-sign form key, for example "kyc-private". Absent on plain uploads. */
   docType?: string;
   customerType?: CustomerKind;
+
+  // Audit trail, present only on documents signed on the site (status "signed").
+  /** ISO-8601 */
+  signedAt?: string;
+  signerUid?: string;
+  signerEmail?: string;
+  /** Client IP as seen by the server (first x-forwarded-for hop). */
+  ip?: string;
+  userAgent?: string;
+  /** Hex SHA-256 of the stored PDF bytes. */
+  sha256?: string;
+  /** Version of the form definition and PDF layout that produced the file. */
+  formVersion?: string;
 }
 
 /** usernames/{username} */

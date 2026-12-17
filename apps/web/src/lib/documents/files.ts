@@ -20,7 +20,16 @@ export const documentStatusLabel: Record<DocumentStatus, string> = {
   signed: "נחתם",
 };
 
-const CUSTOMER_KINDS = new Set<string>(["private", "osek", "corporation"]);
+/** Friendly names for fill-and-sign document types (docType). Unknown types show as-is. */
+export const documentTypeLabel: Record<string, string> = {
+  "kyc-private": "טופס הכרת לקוח - לקוח פרטי",
+};
+
+export function docTypeLabel(docType: string): string {
+  return documentTypeLabel[docType] ?? docType;
+}
+
+const CUSTOMER_KINDS =new Set<string>(["private", "osek", "corporation"]);
 const VISIBLE = new Set<string>(VISIBLE_DOCUMENT_STATUSES);
 
 export function isCustomerKind(value: unknown): value is CustomerKind {

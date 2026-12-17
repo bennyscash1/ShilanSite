@@ -43,7 +43,21 @@ export function hebrewPage(message: string, status: number) {
   );
 }
 
-const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Client IP for audit and rate limiting: first x-forwarded-for hop, else x-real-ip. */
+export function clientIp(h: Headers): string {
+  const forwarded = h.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const ip = forwarded || h.get("x-real-ip")?.trim() || "";
+  return /^[0-9a-fA-F:.]{2,45}$/.test(ip) ? ip : "unknown";
+}
+
+/** Origin of the current request (for links in staff emails), falling back to the site URL. */
+export function requestOrigin(h: Headers, fallback: string): string {
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return host && !/[\s/]/.test(host) && /^https?$/.test(proto) ? `${proto}://${host}` : fallback;
+}
+
+const ID_RE =/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const UID_RE = /^[A-Za-z0-9_-]{6,128}$/;
 
 export function isDocumentId(value: string): boolean {

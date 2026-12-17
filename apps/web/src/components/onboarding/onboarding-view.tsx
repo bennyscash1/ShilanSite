@@ -32,6 +32,22 @@ function ExternalAnchor({ children, ...props }: ComponentProps<"a">) {
   );
 }
 
+/** Forms signed on this site open in the same tab; iForms links open in a new one. */
+function DocumentLink({ href, className, children }: ComponentProps<"a"> & { href: string }) {
+  if (href.startsWith("/") && !href.startsWith("//")) {
+    return (
+      <Link href={href} className={className}>
+        {children}
+      </Link>
+    );
+  }
+  return (
+    <ExternalAnchor href={href} className={className}>
+      {children}
+    </ExternalAnchor>
+  );
+}
+
 function Steps() {
   return (
     <section className="section-screen bg-cream-50" aria-labelledby="onboarding-steps">
@@ -187,13 +203,13 @@ export async function OnboardingTypePage({ customer }: { customer: CustomerType 
               <ul className="mt-4 overflow-hidden rounded-card border border-gold-500 bg-white shadow-card">
                 {customer.documents.map((document) => (
                   <li key={document.label} className="border-b border-gold-500/20 last:border-b-0">
-                    <ExternalAnchor
+                    <DocumentLink
                       href={document.href}
                       className="flex items-center justify-between gap-4 px-5 py-4 text-body leading-snug hover:bg-cream-50"
                     >
                       <span>{document.label}</span>
                       <span className="shrink-0 text-caption font-bold text-gold-700">למילוי</span>
-                    </ExternalAnchor>
+                    </DocumentLink>
                   </li>
                 ))}
               </ul>

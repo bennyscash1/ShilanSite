@@ -228,6 +228,80 @@ export async function completeUpload(uid: string, token: string): Promise<Listed
   return { id: intent.id, ...record };
 }
 
+/**
+ * Stores a PDF the server generated (a form the customer filled and signed) and lists it with the
+ * customer's documents. The record carries the audit fields; the PDF itself is the record of the
+ * answers, so form values are not copied into Firestore.
+ */
+export async function storeSignedDocument(input: {
+  uid: string;
+  email: string;
+  name: string;
+  bytes: Uint8Array;
+  docType: string;
+  customerType: CustomerKind;
+  formVersion: string;
+  signedAt: Date;
+  ip: string;
+  userAgent: string;
+}): Promise<ListedDocument> {
+  await assertStorageReady();
+  const id = randomUUID();
+  const name = input.name.slice(0, 120);
+  const path = documentStoragePath(input.uid, id, name);
+  const sha256 = createHash("sha256").update(input.bytes).digest("hex");
+  const bucket = await adminBucket();
+  const file = bucket.file(path);
+  try {
+    await file.save(Buffer.from(input.bytes), {
+      resumable: false,
+      contentType: "application/pdf",
+      metadata: { contentType: "application/pdf", metadata: { sha256, docType: input.docType } },
+    });
+  } catch (error) {
+    const setup = asSetupError(error);
+    if (setup) throw setup;
+    console.error("[documents] could not store signed form", error);
+    throw new DocumentError(503, t.unavailable);
+  }
+
+  const signedAt = input.signedAt.toISOString();
+  const record: CustomerDocumentRecord = {
+    name,
+    contentType: "application/pdf",
+    size: input.bytes.byteLength,
+    path,
+    uploadedAt: signedAt,
+    status: "signed",
+    docType: input.docType,
+    customerType: input.customerType,
+    signedAt,
+    signerUid: input.uid,
+    signerEmail: input.email,
+    ip: input.ip,
+    userAgent: input.userAgent.slice(0, 400),
+    sha256,
+    formVersion: input.formVersion,
+  };
+
+  try {
+    const db = await adminDb();
+    const userRef = db.collection(COLLECTIONS.users).doc(input.uid);
+    const profile = (await userRef.get()).data() as Partial<UserProfile> | undefined;
+    const batch = db.batch();
+    batch.create(userRef.collection(SUBCOLLECTIONS.documents).doc(id), record);
+    if (!isCustomerKind(profile?.customerType)) {
+      batch.set(userRef, { customerType: input.customerType }, { merge: true });
+    }
+    await batch.commit();
+  } catch (error) {
+    // Do not leave an orphaned PDF behind when the record could not be written.
+    await file.delete({ ignoreNotFound: true }).catch(() => {});
+    throw error;
+  }
+  return { id, ...record };
+}
+
 function toListed(id: string, data: Record<string, unknown>): ListedDocument | null {
   if (!isVisibleDocumentStatus(data.status)) return null;
   if (typeof data.name !== "string" || typeof data.path !== "string") return null;
