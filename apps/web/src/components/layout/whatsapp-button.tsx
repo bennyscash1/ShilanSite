@@ -28,7 +28,8 @@ export function WhatsAppButton() {
       aria-label={uiStrings.whatsappButton}
       className="fixed z-50 flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-[0_2px_10px_rgb(0_0_0/0.25)] transition hover:bg-[#1ebe57] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#f3d27a] print:hidden"
       style={{
-        bottom: "max(20px, env(safe-area-inset-bottom))",
+        bottom:
+          "calc(max(20px, env(safe-area-inset-bottom)) + var(--floating-actions-offset, 0px))",
         right: "max(20px, env(safe-area-inset-right))",
       }}
     >

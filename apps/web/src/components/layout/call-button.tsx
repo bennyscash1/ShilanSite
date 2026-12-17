@@ -25,7 +25,8 @@ export function CallButton() {
       aria-label={uiStrings.callButton}
       className="fixed z-50 flex h-14 w-14 items-center justify-center rounded-full bg-green-900 text-white shadow-[0_2px_10px_rgb(0_0_0/0.25)] ring-2 ring-gold-500 transition hover:bg-green-700 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#f3d27a] print:hidden"
       style={{
-        bottom: "calc(max(20px, env(safe-area-inset-bottom)) + 3.5rem + 12px)",
+        bottom:
+          "calc(max(20px, env(safe-area-inset-bottom)) + 3.5rem + 12px + var(--floating-actions-offset, 0px))",
         right: "max(20px, env(safe-area-inset-right))",
       }}
     >

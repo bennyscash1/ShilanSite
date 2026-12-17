@@ -45,7 +45,11 @@ function placeClearOfWhatsApp(bar: HTMLElement) {
   // WhatsApp button occupies the physical bottom-right on the live site.
   bar.style.setProperty("top", "auto", "important");
   bar.style.setProperty("right", "auto", "important");
-  bar.style.setProperty("bottom", "max(1rem, env(safe-area-inset-bottom))", "important");
+  bar.style.setProperty(
+    "bottom",
+    "calc(max(1rem, env(safe-area-inset-bottom)) + var(--floating-actions-offset, 0px))",
+    "important",
+  );
   bar.style.setProperty("left", "max(1rem, env(safe-area-inset-left))", "important");
   bar.style.setProperty("max-width", PANEL_LIMIT, "important");
   bar.style.setProperty("min-width", "0", "important");

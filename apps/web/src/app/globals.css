@@ -19,6 +19,17 @@
 }
 
 /*
+ * Pages with a sticky bottom action bar on phones (the fill-and-sign wizard) set
+ * data-sticky-actions on <html>; the floating call/WhatsApp buttons and the accessibility
+ * bar then sit above it. Elsewhere the offset is 0, so nothing moves.
+ */
+@media (max-width: 47.99rem) {
+  html[data-sticky-actions] {
+    --floating-actions-offset: calc(4.5rem + 12px);
+  }
+}
+
+/*
  * Homepage hero only. Fills the first screen under the real header
  * (mobile bar is 4rem; from lg, the 50px top bar plus the 118px header).
  */

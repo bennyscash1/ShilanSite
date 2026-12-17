@@ -70,6 +70,7 @@ export default async function SignFormPage({ params }: PageProps) {
               today={israelDate(new Date())}
               backHref={backHref}
               backLabel={`חזרה ל${customer.title}`}
+              draftScope={user.uid}
             />
           </div>
         </div>

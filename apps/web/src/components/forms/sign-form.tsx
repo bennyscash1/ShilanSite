@@ -3,45 +3,78 @@
 import { Button, buttonVariants } from "@shilan/ui/components/button";
 import { Input, Textarea } from "@shilan/ui/components/form-controls";
 import { cn } from "@shilan/ui/lib/cn";
-import { CheckCircle2Icon, CheckIcon, PenLineIcon } from "lucide-react";
+import {
+  CheckCircle2Icon,
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  PencilIcon,
+  PenLineIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { emptyValues, errorsByField, isFieldVisible } from "@/lib/forms/engine";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { emptyValues, isFieldVisible } from "@/lib/forms/engine";
 import { getSignForm } from "@/lib/forms/registry";
 import type {
   CheckboxesField,
   FormField,
   FormSection,
+  FormValue,
   FormValues,
   InputField,
   SignFormDefinition,
   TextField,
 } from "@/lib/forms/types";
+import {
+  DECLARATION_FIELD as DECLARATION,
+  SIGNATURE_FIELD as SIGNATURE,
+  draftStorageKey,
+  firstStepWithErrors,
+  formErrors,
+  parseDraft,
+  questionGroups,
+  serializeDraft,
+  stepErrors,
+  stepFieldNames,
+  stepIndexOfField,
+  wizardSteps,
+  type WizardStep,
+} from "@/lib/forms/wizard";
 import { SignatureField } from "./signature-field";
 
-const DECLARATION = "declarationAccepted";
-const SIGNATURE = "signature";
 const fieldId = (name: string) => `f-${name}`;
+const stepHeadingId = (id: string) => `wizard-step-${id}-title`;
 
 const copy = {
   required: "שדה חובה",
   optional: "לא חובה",
   yes: "כן",
   no: "לא",
+  next: "הבא",
+  previous: "הקודם",
   submit: "חתימה ושליחה",
   sending: "שולח...",
-  fixErrors: "יש שדות שצריך להשלים או לתקן. סימנו אותם באדום.",
+  fixStep: "יש שדות בשלב הזה שצריך להשלים או לתקן. סימנו אותם באדום.",
+  fixEarlier: "חסרים פרטים באחד השלבים הקודמים. החזרנו אותך לשם כדי להשלים אותם.",
   failed: "לא הצלחנו לשלוח את הטופס. נסו שוב בעוד רגע.",
   network: "אין חיבור לשרת. בדקו את החיבור ונסו שוב.",
   declarationTitle: "הצהרה וחתימה",
+  summaryTitle: "סיכום התשובות",
+  summaryIntro: "כדאי לעבור על התשובות לפני החתימה. אפשר לחזור לכל חלק ולתקן.",
+  edit: "עריכה",
+  empty: "—",
   date: "תאריך",
   signature: "חתימת הלקוח",
   successTitle: "הטופס נחתם ונשלח",
   successBody:
     "עותק PDF חתום של הטופס נשמר באזור האישי, ברשימת המסמכים שלך. נעבור על הפרטים ונחזור אליך אם יחסר משהו.",
   toAccount: "לאזור האישי",
-  sectionsLabel: "חלקי הטופס",
+  stepsLabel: "שלבי הטופס",
+  stepOf: (current: number, total: number) => `שלב ${current} מתוך ${total}`,
+  completed: "(הושלם)",
+  draftRestored:
+    "שחזרנו את התשובות שמילאת קודם. מטעמי אבטחה מספרי תעודת הזהות והחתימה לא נשמרים, ויש למלא אותם שוב.",
 };
 
 type Props = {
@@ -50,27 +83,43 @@ type Props = {
   today: string;
   backHref: string;
   backLabel: string;
+  /** Keeps the sessionStorage draft per signed-in user. Omit to turn the draft off. */
+  draftScope?: string;
 };
 
-export function SignForm({ formId, initialValues, today, backHref, backLabel }: Props) {
+export function SignForm({ formId, ...props }: Props) {
   const form = getSignForm(formId);
   if (!form) return null;
-  return (
-    <SignFormInner
-      definition={form.definition}
-      schema={form.schema}
-      initialValues={initialValues}
-      today={today}
-      backHref={backHref}
-      backLabel={backLabel}
-    />
-  );
+  return <SignFormInner definition={form.definition} schema={form.schema} {...props} />;
 }
 
 type InnerProps = Omit<Props, "formId"> & {
   definition: SignFormDefinition;
   schema: NonNullable<ReturnType<typeof getSignForm>>["schema"];
 };
+
+type FocusRequest = { target: string; id: number };
+
+function readStorage(key: string): string | null {
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key: string, value: string | null) {
+  try {
+    if (value === null) window.sessionStorage.removeItem(key);
+    else window.sessionStorage.setItem(key, value);
+  } catch {
+    // Private mode or storage full: the draft is a convenience only.
+  }
+}
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+}
 
 function SignFormInner({
   definition,
@@ -79,8 +128,13 @@ function SignFormInner({
   today,
   backHref,
   backLabel,
+  draftScope,
 }: InnerProps) {
   const router = useRouter();
+  const steps = useMemo(() => wizardSteps(definition), [definition]);
+  const lastStep = steps.length - 1;
+  const draftKey = draftScope ? draftStorageKey(definition, draftScope) : null;
+
   const [values, setValues] = useState<FormValues>(() => ({
     ...emptyValues(definition),
     ...(Object.fromEntries(
@@ -89,24 +143,102 @@ function SignFormInner({
   }));
   const [declarationAccepted, setDeclarationAccepted] = useState(false);
   const [signature, setSignature] = useState("");
+  const [step, setStep] = useState(0);
+  const [reached, setReached] = useState(0);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
-  const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [draftReady, setDraftReady] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
+  const topRef = useRef<HTMLDivElement>(null);
   const successRef = useRef<HTMLHeadingElement>(null);
 
-  const errors = useMemo(() => {
-    const result = schema.safeParse({ values, declarationAccepted, signature });
-    return result.success ? {} : errorsByField(result.error);
-  }, [schema, values, declarationAccepted, signature]);
+  const errors = useMemo(
+    () => formErrors(schema, { values, declarationAccepted, signature }),
+    [schema, values, declarationAccepted, signature],
+  );
+
+  // Restore a draft from this browser tab once, after hydration (sessionStorage is client-only,
+  // so reading it during render would make the server and client markup differ).
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    if (!draftKey) {
+      setDraftReady(true);
+      return;
+    }
+    const draft = parseDraft(definition, readStorage(draftKey));
+    const changed =
+      draft &&
+      Object.entries(draft.values).some(
+        ([name, value]) => JSON.stringify(value) !== JSON.stringify(values[name]),
+      );
+    if (draft && changed) {
+      const merged = { ...values, ...draft.values } as FormValues;
+      const restoredErrors = formErrors(schema, {
+        values: merged,
+        declarationAccepted: false,
+        signature: "",
+      });
+      const firstOpen = firstStepWithErrors(definition, steps, restoredErrors, merged);
+      setValues(merged);
+      setReached(draft.reached);
+      setStep(Math.min(draft.step, firstOpen < 0 ? draft.step : firstOpen));
+      setDraftRestored(true);
+    }
+    setDraftReady(true);
+    // Runs once on mount; later changes are saved by the effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  useEffect(() => {
+    if (!draftKey || !draftReady || done) return;
+    writeStorage(draftKey, serializeDraft(definition, values, step, reached));
+  }, [draftKey, draftReady, done, definition, values, step, reached]);
+
+  // While the wizard is open, phones get a sticky action bar; lift the floating buttons above it.
+  useEffect(() => {
+    if (done) return;
+    const root = document.documentElement;
+    root.dataset.stickyActions = "";
+    return () => {
+      delete root.dataset.stickyActions;
+    };
+  }, [done]);
+
+  // Move focus after the new step has rendered: to its heading, or to a field with an error.
+  useEffect(() => {
+    if (!focusRequest) return;
+    const behavior: ScrollBehavior = prefersReducedMotion() ? "auto" : "smooth";
+    if (focusRequest.target === "heading") {
+      topRef.current?.scrollIntoView({ behavior, block: "start" });
+      document.getElementById(stepHeadingId(steps[step]!.id))?.focus({ preventScroll: true });
+      return;
+    }
+    const element = document.getElementById(fieldId(focusRequest.target));
+    element?.focus({ preventScroll: true });
+    element?.scrollIntoView({ behavior, block: "center" });
+  }, [focusRequest, step, steps]);
+
+  const requestFocus = (target: string) => setFocusRequest({ target, id: Date.now() });
 
   const visibleError = (name: string) =>
-    serverErrors[name] ?? (submitted || touched[name] ? errors[name] : undefined);
+    serverErrors[name] ?? (touched[name] ? errors[name] : undefined);
 
   function touch(name: string) {
     setTouched((current) => (current[name] ? current : { ...current, [name]: true }));
+  }
+
+  function revealStep(index: number, currentValues = values) {
+    const names = stepFieldNames(definition, steps[index]!, currentValues);
+    setTouched((current) => {
+      const next = { ...current };
+      for (const name of names) next[name] = true;
+      return next;
+    });
   }
 
   function clearServerError(name: string) {
@@ -118,38 +250,62 @@ function SignFormInner({
     });
   }
 
-  function setValue(name: string, value: string | string[]) {
+  function setValue(name: string, value: FormValue) {
     setValues((current) => ({ ...current, [name]: value }));
     clearServerError(name);
   }
 
-  /** Field order on the page, for focusing the first problem. */
-  function errorOrder(): string[] {
-    const names = definition.sections.flatMap((section) =>
-      section.fields
-        .filter((field) => field.kind !== "fixed" && isFieldVisible(definition, field, values))
-        .map((field) => field.name),
-    );
-    return [...names, DECLARATION, SIGNATURE];
+  function goToStep(index: number) {
+    setFormError(null);
+    setStep(index);
+    setReached((current) => Math.max(current, index));
+    requestFocus("heading");
   }
 
-  function focusFirstError(found: Record<string, string>) {
-    const first = errorOrder().find((name) => found[name]);
-    if (!first) return;
-    const element = document.getElementById(fieldId(first));
-    element?.focus({ preventScroll: true });
-    element?.scrollIntoView({ behavior: "smooth", block: "center" });
+  /** Validates the current step; on problems shows them and focuses the first one. */
+  function currentStepIsValid(): boolean {
+    const found = stepErrors(definition, steps[step]!, errors, values);
+    const first = Object.keys(found)[0];
+    if (!first) return true;
+    revealStep(step);
+    setFormError(copy.fixStep);
+    requestFocus(first);
+    return false;
+  }
+
+  function onNext() {
+    if (step < lastStep && currentStepIsValid()) goToStep(step + 1);
+  }
+
+  function onJump(index: number) {
+    if (index === step || index > reached) return;
+    // Going forward still requires the current step to be complete.
+    if (index > step && !currentStepIsValid()) return;
+    goToStep(index);
+  }
+
+  /** Shows a set of errors (client or server) on the first step that has one. */
+  function showErrorsFrom(found: Record<string, string>, message: string) {
+    const index = firstStepWithErrors(definition, steps, found, values);
+    const target = index >= 0 ? index : step;
+    const first = Object.keys(stepErrors(definition, steps[target]!, found, values))[0];
+    revealStep(target);
+    setStep(target);
+    setFormError(target === step ? message : copy.fixEarlier);
+    requestFocus(first ?? "heading");
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    setSubmitted(true);
+    if (step < lastStep) {
+      // Enter in a text field moves on instead of submitting.
+      onNext();
+      return;
+    }
     setFormError(null);
-    const parsed = schema.safeParse({ values, declarationAccepted, signature });
-    if (!parsed.success) {
-      setFormError(copy.fixErrors);
-      focusFirstError(errorsByField(parsed.error));
+    if (Object.keys(errors).length > 0) {
+      showErrorsFrom(errors, copy.fixStep);
       return;
     }
 
@@ -171,12 +327,16 @@ function SignFormInner({
       if (!response.ok) {
         const fieldErrors = body?.fieldErrors ?? {};
         setServerErrors(fieldErrors);
-        setFormError(body?.message || copy.failed);
-        focusFirstError(fieldErrors);
+        if (Object.keys(fieldErrors).some((name) => stepIndexOfField(steps, name) >= 0)) {
+          showErrorsFrom(fieldErrors, body?.message || copy.failed);
+        } else {
+          setFormError(body?.message || copy.failed);
+        }
         return;
       }
+      if (draftKey) writeStorage(draftKey, null);
       setDone(true);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
       requestAnimationFrame(() => successRef.current?.focus());
     } catch {
       setFormError(copy.network);
@@ -214,116 +374,103 @@ function SignFormInner({
     );
   }
 
-  const sectionDone = (section: FormSection) =>
-    section.fields.every(
-      (field) =>
-        field.kind === "fixed" ||
-        !isFieldVisible(definition, field, values) ||
-        (!errors[field.name] && (!field.required || hasValue(values[field.name]))),
-    );
-  const signDone = !errors[DECLARATION] && !errors[SIGNATURE];
+  const current = steps[step]!;
+  const onSign = current.kind === "sign";
 
   return (
     <form onSubmit={onSubmit} noValidate aria-describedby="form-required-note">
-      <nav aria-label={copy.sectionsLabel} className="mb-6">
-        <ol className="flex flex-wrap gap-2">
-          {definition.sections.map((section) => (
-            <StepChip
-              key={section.id}
-              href={`#section-${section.id}`}
-              done={sectionDone(section)}
-              badge={section.letter}
-              label={section.title}
-            />
-          ))}
-          <StepChip
-            href="#section-sign"
-            done={signDone}
-            badge={<PenLineIcon className="size-3.5" />}
-            label={copy.declarationTitle}
-          />
-        </ol>
-      </nav>
-      <p id="form-required-note" className="mb-6 text-caption text-green-900/75">
+      <div ref={topRef} className="scroll-mt-24 lg:scroll-mt-36">
+        <StepIndicator steps={steps} step={step} reached={reached} onJump={onJump} />
+      </div>
+
+      {draftRestored ? (
+        <p className="mt-5 rounded-control border border-gold-500/40 bg-white p-4 text-caption leading-relaxed text-green-900">
+          {copy.draftRestored}
+        </p>
+      ) : null}
+
+      <p id="form-required-note" className="mt-5 text-caption text-green-900/75">
         שדות שמסומנים ב-<span className="font-bold text-red-700">*</span> הם שדות חובה.
       </p>
 
-      <div className="flex flex-col gap-6">
-        {definition.sections.map((section) => (
-          <SectionCard
-            key={section.id}
-            id={`section-${section.id}`}
-            badge={section.letter}
-            title={section.title}
-            description={section.description}
-          >
-            {section.fields.map((field) => {
-              if (!isFieldVisible(definition, field, values)) return null;
-              const nested = field.kind !== "fixed" && Boolean(field.showIf);
-              return (
-                <div
-                  key={field.name}
-                  className={cn(nested && "border-s-2 border-gold-500/50 ps-4 md:ps-5")}
-                >
-                  <FieldControl
-                    field={field}
-                    values={values}
-                    error={visibleError(field.name)}
-                    onValue={setValue}
-                    onTouch={touch}
-                  />
-                </div>
-              );
-            })}
-          </SectionCard>
-        ))}
-
-        <SectionCard
-          id="section-sign"
-          badge={<PenLineIcon className="size-5" />}
-          title={copy.declarationTitle}
-        >
-          <p className="rounded-control bg-cream-50 p-4 text-body leading-relaxed font-bold text-green-900">
-            {definition.declaration.text}
-          </p>
-          <div>
-            <label className="flex cursor-pointer items-start gap-3 text-body">
-              <input
-                id={fieldId(DECLARATION)}
-                type="checkbox"
-                checked={declarationAccepted}
-                onChange={(event) => {
-                  setDeclarationAccepted(event.target.checked);
-                  touch(DECLARATION);
-                  clearServerError(DECLARATION);
-                }}
-                aria-invalid={visibleError(DECLARATION) ? true : undefined}
-                aria-describedby={
-                  visibleError(DECLARATION) ? `${fieldId(DECLARATION)}-error` : undefined
-                }
-                className="mt-0.5 size-5 shrink-0 cursor-pointer accent-green-900"
-              />
-              <span>
-                {definition.declaration.confirmLabel}
-                <RequiredMark />
-              </span>
-            </label>
-            <FieldError id={`${fieldId(DECLARATION)}-error`} message={visibleError(DECLARATION)} />
-          </div>
-          <p className="text-body">
-            <span className="font-bold text-green-900">{copy.date}:</span>{" "}
-            <span dir="ltr">{today}</span>
-          </p>
-          <SignatureField
-            id={fieldId(SIGNATURE)}
-            label={`${copy.signature} *`}
-            error={visibleError(SIGNATURE)}
-            onChange={(dataUrl) => {
-              setSignature(dataUrl);
-              clearServerError(SIGNATURE);
-            }}
+      <div className="mt-5">
+        {current.kind === "section" ? (
+          <SectionStep
+            section={current.section}
+            definition={definition}
+            values={values}
+            visibleError={visibleError}
+            onValue={setValue}
+            onTouch={touch}
           />
-        </SectionCard>
+        ) : null}
+
+        {/* The sign step stays mounted (hidden) so a drawn signature survives going back. */}
+        <div hidden={!onSign}>
+          <StepHeading id={stepHeadingId("sign")} badge={<PenLineIcon className="size-5" />}>
+            {copy.declarationTitle}
+          </StepHeading>
+          <div className="mt-5 flex flex-col gap-4 md:gap-5">
+            <Summary
+              definition={definition}
+              steps={steps}
+              values={values}
+              onEdit={(index) => goToStep(index)}
+            />
+            <QuestionCard invalid={Boolean(visibleError(DECLARATION))}>
+              <p className="rounded-control bg-cream-50 p-4 text-body leading-relaxed font-bold text-green-900">
+                {definition.declaration.text}
+              </p>
+              <div className="mt-4">
+                <ChoiceRow
+                  checked={declarationAccepted}
+                  invalid={Boolean(visibleError(DECLARATION))}
+                >
+                  <input
+                    id={fieldId(DECLARATION)}
+                    type="checkbox"
+                    checked={declarationAccepted}
+                    onChange={(event) => {
+                      setDeclarationAccepted(event.target.checked);
+                      touch(DECLARATION);
+                      clearServerError(DECLARATION);
+                    }}
+                    aria-invalid={visibleError(DECLARATION) ? true : undefined}
+                    aria-describedby={
+                      visibleError(DECLARATION) ? `${fieldId(DECLARATION)}-error` : undefined
+                    }
+                    className="mt-0.5 size-5 shrink-0 cursor-pointer accent-green-900"
+                  />
+                  <span>
+                    {definition.declaration.confirmLabel}
+                    <RequiredMark />
+                    <span className="sr-only"> ({copy.required})</span>
+                  </span>
+                </ChoiceRow>
+                <FieldError
+                  id={`${fieldId(DECLARATION)}-error`}
+                  message={visibleError(DECLARATION)}
+                />
+              </div>
+            </QuestionCard>
+            <QuestionCard invalid={Boolean(visibleError(SIGNATURE))}>
+              <p className="mb-4 text-body">
+                <span className="font-bold text-green-900">{copy.date}:</span>{" "}
+                <span dir="ltr">{today}</span>
+              </p>
+              <SignatureField
+                id={fieldId(SIGNATURE)}
+                label={`${copy.signature} *`}
+                error={visibleError(SIGNATURE)}
+                onChange={(dataUrl) => {
+                  setSignature(dataUrl);
+                  if (dataUrl) touch(SIGNATURE);
+                  clearServerError(SIGNATURE);
+                }}
+              />
+            </QuestionCard>
+          </div>
+        </div>
       </div>
 
       {formError ? (
@@ -331,97 +478,388 @@ function SignFormInner({
           {formError}
         </p>
       ) : null}
-      <div className="mt-6 flex flex-col-reverse items-stretch gap-4 sm:flex-row sm:items-center sm:justify-between">
+
+      {/* Sticky on phones (above the home indicator), in the flow from md up. */}
+      <div
+        className={cn(
+          "sticky bottom-0 z-30 -mx-gutter mt-6 border-t border-gold-500/30 bg-cream-50/95 px-gutter pt-3 backdrop-blur-sm",
+          "pb-[calc(0.75rem+env(safe-area-inset-bottom))]",
+          "md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:pt-0 md:pb-0 md:backdrop-blur-none",
+        )}
+      >
+        <div className="flex items-stretch gap-3 md:items-center md:justify-between">
+          {step > 0 ? (
+            <button
+              type="button"
+              onClick={() => goToStep(step - 1)}
+              className={cn(
+                buttonVariants({ variant: "ghost", size: "md" }),
+                "min-w-0 flex-1 border border-gold-500 bg-white text-green-900 hover:bg-cream-50 md:min-w-[140px] md:flex-none",
+              )}
+            >
+              <ChevronRightIcon aria-hidden />
+              {copy.previous}
+            </button>
+          ) : (
+            <span aria-hidden className="hidden md:block" />
+          )}
+          {onSign ? (
+            // Distinct keys: if React reused the "next" <button> as the submit button, the click
+            // that opens the last step would also submit the form.
+            <Button
+              key="submit"
+              type="submit"
+              disabled={pending}
+              className="min-w-0 flex-[2] md:min-w-[183px] md:flex-none"
+            >
+              {pending ? copy.sending : copy.submit}
+            </Button>
+          ) : (
+            <Button
+              key="next"
+              type="button"
+              onClick={onNext}
+              className="min-w-0 flex-[2] md:min-w-[183px] md:flex-none"
+            >
+              {copy.next}
+              <ChevronLeftIcon aria-hidden />
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-6 text-center md:text-start">
         <Link href={backHref} className={cn(buttonVariants({ variant: "link-gold" }), "text-body")}>
           {backLabel}
         </Link>
-        <Button type="submit" disabled={pending} className="w-full sm:w-auto">
-          {pending ? copy.sending : copy.submit}
-        </Button>
       </div>
     </form>
   );
 }
 
-function hasValue(value: string | string[] | undefined): boolean {
+function hasValue(value: FormValue | undefined): boolean {
   return Array.isArray(value) ? value.length > 0 : Boolean(value?.trim());
 }
 
-function StepChip({
-  href,
-  done,
-  badge,
-  label,
+function stepLabel(step: WizardStep): string {
+  return step.kind === "section" ? step.section.title : copy.declarationTitle;
+}
+
+function StepIndicator({
+  steps,
+  step,
+  reached,
+  onJump,
 }: {
-  href: string;
-  done: boolean;
-  badge: ReactNode;
-  label: string;
+  steps: WizardStep[];
+  step: number;
+  reached: number;
+  onJump: (index: number) => void;
 }) {
+  const total = steps.length;
+  const percent = Math.round(((step + 1) / total) * 100);
   return (
-    <li>
-      <a
-        href={href}
-        className={cn(
-          "inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-caption transition-colors",
-          done
-            ? "border-green-900 bg-green-900 text-white"
-            : "border-gold-500 bg-white text-green-900 hover:bg-cream-50",
-        )}
+    <nav
+      aria-label={copy.stepsLabel}
+      className="rounded-card border border-gold-500 bg-white p-4 shadow-card md:p-5"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className="text-body font-bold text-green-900" aria-live="polite">
+          {copy.stepOf(step + 1, total)}
+        </p>
+        <p className="text-caption text-green-900/75">{stepLabel(steps[step]!)}</p>
+      </div>
+      <div
+        role="progressbar"
+        aria-label={copy.stepsLabel}
+        aria-valuemin={1}
+        aria-valuemax={total}
+        aria-valuenow={step + 1}
+        aria-valuetext={copy.stepOf(step + 1, total)}
+        className="mt-3 h-2 overflow-hidden rounded-full bg-cream-50 ring-1 ring-gold-500/30"
       >
-        <span
-          aria-hidden
-          className={cn(
-            "flex size-6 items-center justify-center rounded-full font-bold",
-            done ? "bg-white text-green-900" : "bg-cream-50 text-gold-700",
-          )}
-        >
-          {done ? <CheckIcon className="size-4" strokeWidth={3} /> : badge}
-        </span>
-        <span>{label}</span>
-        {done ? <span className="sr-only"> (הושלם)</span> : null}
-      </a>
-    </li>
+        <div
+          className="h-full rounded-full bg-green-900 transition-[width] duration-300 ease-out-soft motion-reduce:transition-none"
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+      <ol className="mt-4 grid grid-cols-5 gap-1 sm:gap-2">
+        {steps.map((item, index) => {
+          const isCurrent = index === step;
+          const complete = index < reached && !isCurrent;
+          const available = index <= reached;
+          return (
+            <li key={item.id} className="min-w-0">
+              <button
+                type="button"
+                onClick={() => onJump(index)}
+                disabled={!available}
+                aria-current={isCurrent ? "step" : undefined}
+                className={cn(
+                  "flex min-h-11 w-full flex-col items-center gap-1 rounded-control px-1 py-1 text-center text-[0.8125rem] leading-tight transition-colors",
+                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500",
+                  available ? "cursor-pointer hover:bg-cream-50" : "cursor-default opacity-60",
+                  isCurrent ? "font-bold text-green-900" : "text-green-900/80",
+                )}
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "flex size-8 items-center justify-center rounded-full border-2 text-caption font-bold",
+                    isCurrent && "border-green-900 bg-green-900 text-white",
+                    complete && "border-green-900 bg-white text-green-900",
+                    !isCurrent && !complete && "border-gold-500/50 bg-white text-gold-700",
+                  )}
+                >
+                  {complete ? <CheckIcon className="size-4" strokeWidth={3} /> : index + 1}
+                </span>
+                <span className="hidden sm:block">{stepLabel(item)}</span>
+                <span className="sr-only sm:hidden">{stepLabel(item)}</span>
+                {complete ? <span className="sr-only"> {copy.completed}</span> : null}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
   );
 }
 
-function SectionCard({
+function StepHeading({
   id,
   badge,
-  title,
   description,
+  srPrefix,
   children,
 }: {
   id: string;
   badge: ReactNode;
-  title: string;
   description?: string;
+  srPrefix?: string;
   children: ReactNode;
 }) {
-  const headingId = `${id}-title`;
   return (
-    <section
-      id={id}
-      aria-labelledby={headingId}
-      className="scroll-mt-28 rounded-card border border-gold-500 bg-white p-5 shadow-card md:p-8"
-    >
-      <div className="flex items-center gap-3">
-        <span
-          aria-hidden
-          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-green-900 text-title font-bold text-white"
+    <div className="flex items-center gap-3">
+      <span
+        aria-hidden
+        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-green-900 text-title font-bold text-white"
+      >
+        {badge}
+      </span>
+      <div className="min-w-0">
+        <h2
+          id={id}
+          tabIndex={-1}
+          className="scroll-mt-28 text-h3 leading-tight font-bold text-green-900 outline-none"
         >
-          {badge}
-        </span>
-        <div>
-          <h2 id={headingId} className="text-title font-bold text-green-900">
-            {typeof badge === "string" ? <span className="sr-only">{`חלק ${badge}: `}</span> : null}
-            {title}
-          </h2>
-          {description ? <p className="text-caption text-green-900/75">{description}</p> : null}
-        </div>
+          {srPrefix ? <span className="sr-only">{srPrefix}</span> : null}
+          {children}
+        </h2>
+        {description ? <p className="text-caption text-green-900/75">{description}</p> : null}
       </div>
-      <div className="mt-6 flex flex-col gap-6">{children}</div>
+    </div>
+  );
+}
+
+function SectionStep({
+  section,
+  definition,
+  values,
+  visibleError,
+  onValue,
+  onTouch,
+}: {
+  section: FormSection;
+  definition: SignFormDefinition;
+  values: FormValues;
+  visibleError: (name: string) => string | undefined;
+  onValue: (name: string, value: FormValue) => void;
+  onTouch: (name: string) => void;
+}) {
+  const groups = questionGroups(section);
+  return (
+    <section aria-labelledby={stepHeadingId(section.id)}>
+      <StepHeading
+        id={stepHeadingId(section.id)}
+        badge={section.letter}
+        description={section.description}
+        srPrefix={`חלק ${section.letter}: `}
+      >
+        {section.title}
+      </StepHeading>
+      <div className="mt-5 flex flex-col gap-4 md:gap-5">
+        {groups.map((group) => {
+          const [main, ...conditional] = group as [FormField, ...FormField[]];
+          const shown = conditional.filter((field) => isFieldVisible(definition, field, values));
+          const invalid = [main, ...shown].some(
+            (field) => field.kind !== "fixed" && Boolean(visibleError(field.name)),
+          );
+          if (main.kind === "fixed") {
+            return (
+              <QuestionCard key={main.name}>
+                <p className="text-body">
+                  <span className="font-bold text-green-900">{main.label}:</span> {main.value}
+                </p>
+              </QuestionCard>
+            );
+          }
+          return (
+            <QuestionCard key={main.name} invalid={invalid}>
+              <FieldControl
+                field={main}
+                values={values}
+                error={visibleError(main.name)}
+                onValue={onValue}
+                onTouch={onTouch}
+              />
+              {shown.length > 0 ? (
+                <div className="mt-5 flex flex-col gap-5 rounded-control border-s-4 border-gold-500/60 bg-cream-50 p-4 md:p-5">
+                  {shown.map((field) => (
+                    <FieldControl
+                      key={field.name}
+                      field={field}
+                      values={values}
+                      error={field.kind === "fixed" ? undefined : visibleError(field.name)}
+                      onValue={onValue}
+                      onTouch={onTouch}
+                    />
+                  ))}
+                </div>
+              ) : null}
+            </QuestionCard>
+          );
+        })}
+      </div>
     </section>
+  );
+}
+
+function QuestionCard({ invalid, children }: { invalid?: boolean; children: ReactNode }) {
+  return (
+    <div
+      className={cn(
+        "rounded-card border bg-white p-4 shadow-card transition-colors sm:p-5 md:p-6",
+        invalid ? "border-red-600 ring-1 ring-red-600" : "border-gold-500/60",
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** A full-width, tap-friendly option row; the whole row toggles the input inside it. */
+function ChoiceRow({
+  checked,
+  invalid,
+  children,
+}: {
+  checked: boolean;
+  invalid?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <label
+      className={cn(
+        "flex min-h-12 cursor-pointer items-start gap-3 rounded-control border-2 px-4 py-3 text-body leading-snug transition-colors",
+        checked
+          ? "border-green-900 bg-green-900/5 font-bold text-green-900"
+          : "border-gold-500/40 bg-white hover:border-gold-500 hover:bg-cream-50",
+        invalid && !checked && "border-red-600/70",
+      )}
+    >
+      {children}
+    </label>
+  );
+}
+
+function stripColon(label: string): string {
+  return label.replace(/[:：]\s*$/, "");
+}
+
+function displayValue(field: InputField, value: FormValue | undefined): ReactNode {
+  if (field.kind === "checkboxes") {
+    const picked = Array.isArray(value) ? value : [];
+    const labels = field.options
+      .filter((option) => picked.includes(option.value))
+      .map((option) => option.label);
+    return labels.length ? labels.join(", ") : copy.empty;
+  }
+  const text = typeof value === "string" ? value.trim() : "";
+  if (field.kind === "yesNo")
+    return text === "yes" ? copy.yes : text === "no" ? copy.no : copy.empty;
+  if (!text) return copy.empty;
+  return field.kind === "idNumber" ? <span dir="ltr">{text}</span> : text;
+}
+
+function Summary({
+  definition,
+  steps,
+  values,
+  onEdit,
+}: {
+  definition: SignFormDefinition;
+  steps: WizardStep[];
+  values: FormValues;
+  onEdit: (index: number) => void;
+}) {
+  return (
+    <div className="rounded-card border border-gold-500/60 bg-white p-4 shadow-card sm:p-5 md:p-6">
+      <h3 className="text-title font-bold text-green-900">{copy.summaryTitle}</h3>
+      <p className="mt-1 text-caption text-green-900/75">{copy.summaryIntro}</p>
+      <div className="mt-4 flex flex-col gap-4">
+        {steps.map((item, index) => {
+          if (item.kind !== "section") return null;
+          const section = item.section;
+          return (
+            <section
+              key={section.id}
+              aria-label={section.title}
+              className="rounded-control border border-gold-500/30 p-4"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <h4 className="text-body font-bold text-green-900">
+                  {section.letter}. {section.title}
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => onEdit(index)}
+                  aria-label={`${copy.edit}: ${section.title}`}
+                  className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-control px-3 text-caption font-bold text-gold-700 hover:bg-cream-50 focus-visible:outline-2 focus-visible:outline-gold-500"
+                >
+                  <PencilIcon className="size-4" aria-hidden />
+                  {copy.edit}
+                </button>
+              </div>
+              <dl className="mt-2 divide-y divide-gold-500/20">
+                {section.fields.map((field) => {
+                  if (!isFieldVisible(definition, field, values)) return null;
+                  const value =
+                    field.kind === "fixed" ? field.value : displayValue(field, values[field.name]);
+                  const missing =
+                    field.kind !== "fixed" && field.required && !hasValue(values[field.name]);
+                  return (
+                    <div
+                      key={field.name}
+                      className="flex flex-col gap-0.5 py-2 sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-4"
+                    >
+                      <dt className="text-caption text-green-900/75">{stripColon(field.label)}</dt>
+                      <dd
+                        className={cn(
+                          "text-body break-words text-green-900",
+                          missing && "font-bold text-red-700",
+                        )}
+                      >
+                        {value}
+                      </dd>
+                    </div>
+                  );
+                })}
+              </dl>
+            </section>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -475,7 +913,7 @@ function FieldControl({
   field: FormField;
   values: FormValues;
   error?: string;
-  onValue: (name: string, value: string | string[]) => void;
+  onValue: (name: string, value: FormValue) => void;
   onTouch: (name: string) => void;
 }) {
   if (field.kind === "fixed") {
@@ -508,9 +946,9 @@ function FieldControl({
             <FieldLabelText field={field} />
           </legend>
           {hint}
-          <div className="mt-3 flex gap-3">
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:max-w-sm">
             {(["yes", "no"] as const).map((option, index) => (
-              <label key={option} className="relative">
+              <ChoiceRow key={option} checked={value === option} invalid={Boolean(error)}>
                 <input
                   id={index === 0 ? id : `${id}-${option}`}
                   type="radio"
@@ -521,21 +959,10 @@ function FieldControl({
                     onValue(field.name, option);
                     onTouch(field.name);
                   }}
-                  className="peer sr-only"
+                  className="mt-0.5 size-5 shrink-0 cursor-pointer accent-green-900"
                 />
-                <span
-                  className={cn(
-                    "flex min-h-11 min-w-24 cursor-pointer items-center justify-center gap-2 rounded-control border px-5 text-body shadow-control transition-colors",
-                    "peer-checked:border-green-900 peer-checked:bg-green-900 peer-checked:text-white",
-                    "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-gold-500",
-                    error
-                      ? "border-red-600 bg-white"
-                      : "border-gold-500 bg-white hover:bg-cream-50",
-                  )}
-                >
-                  {option === "yes" ? copy.yes : copy.no}
-                </span>
-              </label>
+                <span>{option === "yes" ? copy.yes : copy.no}</span>
+              </ChoiceRow>
             ))}
           </div>
           <FieldError id={errorId} message={error} />
@@ -646,7 +1073,7 @@ function CheckboxGroup({
         {hint}
         <div
           className={cn(
-            "mt-3 grid grid-cols-1 gap-2",
+            "mt-3 grid grid-cols-1 gap-2.5",
             !wide && "sm:grid-cols-2",
             wide && "md:grid-cols-2",
           )}
@@ -654,16 +1081,7 @@ function CheckboxGroup({
           {field.options.map((option, index) => {
             const checked = selected.includes(option.value);
             return (
-              <label
-                key={option.value}
-                className={cn(
-                  "flex min-h-11 cursor-pointer items-start gap-3 rounded-control border px-3 py-2.5 text-body leading-snug transition-colors",
-                  checked
-                    ? "border-green-900 bg-cream-50"
-                    : "border-gold-500/40 bg-white hover:bg-cream-50",
-                  error && !checked && "border-red-600/60",
-                )}
-              >
+              <ChoiceRow key={option.value} checked={checked} invalid={Boolean(error)}>
                 <input
                   id={index === 0 ? id : `${id}-${option.value}`}
                   type="checkbox"
@@ -681,7 +1099,7 @@ function CheckboxGroup({
                   className="mt-0.5 size-5 shrink-0 cursor-pointer accent-green-900"
                 />
                 <span>{option.label}</span>
-              </label>
+              </ChoiceRow>
             );
           })}
         </div>
