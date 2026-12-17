@@ -129,8 +129,8 @@ export function OnboardingHub() {
 }
 
 export async function OnboardingTypePage({ customer }: { customer: CustomerType }) {
-  const kycForm = customer.documents[0];
-  if (!kycForm) return null;
+  const firstForm = customer.firstFormLabel ?? customer.documents[0]?.label;
+  if (!firstForm) return null;
   let storageUnavailable = false;
   try {
     storageUnavailable = !(await isStorageBucketReady());
@@ -164,7 +164,7 @@ export async function OnboardingTypePage({ customer }: { customer: CustomerType 
               מתחילים
             </h2>
             <p className="mt-3 max-w-3xl text-body leading-relaxed text-white/95">
-              קודם ממלאים את {kycForm.label} מתוך רשימת המסמכים למטה. אחר כך מעלים את המסמכים. אחרי
+              קודם ממלאים את {firstForm} מתוך רשימת המסמכים למטה. אחר כך מעלים את המסמכים. אחרי
               השליחה אנחנו בודקים את החומר וחוזרים אליכם. אם חסר משהו, ניצור קשר.
             </p>
             <div className="mt-6">

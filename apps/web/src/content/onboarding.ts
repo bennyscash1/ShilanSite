@@ -14,9 +14,10 @@
  *   https://www.nevo.co.il/law_html/law00/154372.htm
  *
  * Documents are uploaded on this site. The private customer's "טופס הכרת לקוח" is filled and
- * signed on this site too (/signup/private/kyc, see lib/forms); the other form links stay on
- * iForms. One iForms address is shared by the three "מקבל שירות" forms;
- * the label on each page is kept as published.
+ * signed on this site too, in two layouts on the same form (see lib/forms): "מסמך בסיסי" puts
+ * every section on one page (/signup/private/kyc-basic), "מסמך מעוצב" is the step-by-step wizard
+ * (/signup/private/kyc). The other form links stay on iForms. One iForms address is shared by
+ * the three "מקבל שירות" forms; the label on each page is kept as published.
  */
 
 export type OnboardingDocument = {
@@ -40,6 +41,8 @@ export type CustomerType = {
   intro: string;
   needs: string[];
   documentsNote: string;
+  /** Name of the first form in the "מתחילים" sentence when it differs from the first row's label. */
+  firstFormLabel?: string;
   documents: OnboardingDocument[];
 };
 
@@ -86,10 +89,17 @@ export const customerTypes: CustomerType[] = [
     ],
     documentsNote:
       "טופס הכרת הלקוח הוא הצעד הראשון. הסכם מסגרת האשראי מיועד למי שמבקש ניכיון שיקים. ייפוי כוח ממלאים אם מישהו אחר פועל בשמכם.",
+    // Both rows below are the same form; the sentence names it once.
+    firstFormLabel: "טופס הכרת לקוח",
     documents: [
       {
-        label: "טופס הכרת לקוח",
-        // Filled and signed on this site.
+        label: "טופס הכרת לקוח - מסמך בסיסי",
+        // Filled and signed on this site, all sections on one page.
+        href: "/signup/private/kyc-basic",
+      },
+      {
+        label: "טופס הכרת לקוח - מסמך מעוצב",
+        // Filled and signed on this site, one page per section.
         href: "/signup/private/kyc",
       },
       {

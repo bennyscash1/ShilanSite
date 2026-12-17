@@ -18,8 +18,45 @@ export function getSignFormFor(customerType: string, slug: string): RegisteredFo
   );
 }
 
-export function signFormPath(definition: SignFormDefinition): string {
-  return `/signup/${definition.customerType}/${definition.slug}`;
+/**
+ * Each form is offered in two layouts on the same data, schema and API:
+ * - "wizard": one page per section (/signup/{type}/{slug}),
+ * - "basic": every section on a single page (/signup/{type}/{slug}-basic).
+ */
+export type SignFormVariant = "wizard" | "basic";
+
+export const signFormVariants: readonly SignFormVariant[] = ["wizard", "basic"];
+
+const variantSuffix: Record<SignFormVariant, string> = { wizard: "", basic: "-basic" };
+
+/** Route segment for a form layout, for example "kyc" or "kyc-basic". */
+export function signFormRouteSlug(
+  definition: SignFormDefinition,
+  variant: SignFormVariant,
+): string {
+  return `${definition.slug}${variantSuffix[variant]}`;
+}
+
+export function signFormPath(
+  definition: SignFormDefinition,
+  variant: SignFormVariant = "wizard",
+): string {
+  return `/signup/${definition.customerType}/${signFormRouteSlug(definition, variant)}`;
+}
+
+/** Resolves a /signup/{type}/{routeSlug} page to its form and layout. */
+export function getSignFormRoute(
+  customerType: string,
+  routeSlug: string,
+): { form: RegisteredForm; variant: SignFormVariant } | undefined {
+  for (const form of forms) {
+    if (form.definition.customerType !== customerType) continue;
+    const variant = signFormVariants.find(
+      (candidate) => signFormRouteSlug(form.definition, candidate) === routeSlug,
+    );
+    if (variant) return { form, variant };
+  }
+  return undefined;
 }
 
 export function signFormCustomerTypes(slug: string): CustomerKind[] {

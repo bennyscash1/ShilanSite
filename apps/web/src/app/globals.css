@@ -30,6 +30,17 @@
 }
 
 /*
+ * Fill-and-sign pages (<main data-form-page>): on phones the floating call/WhatsApp buttons would
+ * cover the right edge of the form cards, so they are hidden there. The phone number stays in the
+ * footer, and the buttons show on every other page and on wider screens.
+ */
+@media (max-width: 47.99rem) {
+  body:has(main[data-form-page]) .floating-contact {
+    display: none;
+  }
+}
+
+/*
  * Homepage hero only. Fills the first screen under the real header
  * (mobile bar is 4rem; from lg, the 50px top bar plus the 118px header).
  */

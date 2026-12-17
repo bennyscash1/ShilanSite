@@ -153,7 +153,6 @@ function SignFormInner({
   const [draftReady, setDraftReady] = useState(false);
   const [draftRestored, setDraftRestored] = useState(false);
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
-  const topRef = useRef<HTMLDivElement>(null);
   const successRef = useRef<HTMLHeadingElement>(null);
 
   const errors = useMemo(
@@ -214,7 +213,8 @@ function SignFormInner({
     if (!focusRequest) return;
     const behavior: ScrollBehavior = prefersReducedMotion() ? "auto" : "smooth";
     if (focusRequest.target === "heading") {
-      topRef.current?.scrollIntoView({ behavior, block: "start" });
+      // Start every step at the very top of the page, like a fresh page load.
+      window.scrollTo({ top: 0, behavior });
       document.getElementById(stepHeadingId(steps[step]!.id))?.focus({ preventScroll: true });
       return;
     }
@@ -379,9 +379,7 @@ function SignFormInner({
 
   return (
     <form onSubmit={onSubmit} noValidate aria-describedby="form-required-note">
-      <div ref={topRef} className="scroll-mt-24 lg:scroll-mt-36">
-        <StepIndicator steps={steps} step={step} reached={reached} onJump={onJump} />
-      </div>
+      <StepIndicator steps={steps} step={step} reached={reached} onJump={onJump} />
 
       {draftRestored ? (
         <p className="mt-5 rounded-control border border-gold-500/40 bg-white p-4 text-caption leading-relaxed text-green-900">

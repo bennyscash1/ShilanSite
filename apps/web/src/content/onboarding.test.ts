@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { getSignFormFor } from "@/lib/forms/registry";
-import { customerTypes } from "./onboarding";
+import { getSignFormRoute, signFormPath } from "@/lib/forms/registry";
+import { customerTypes, getCustomerType } from "./onboarding";
 
 describe("onboarding links", () => {
   it("keeps the live form addresses, with the private KYC form on this site", () => {
@@ -14,7 +14,11 @@ describe("onboarding links", () => {
         slug: "private",
         documents: [
           {
-            label: "טופס הכרת לקוח",
+            label: "טופס הכרת לקוח - מסמך בסיסי",
+            href: "/signup/private/kyc-basic",
+          },
+          {
+            label: "טופס הכרת לקוח - מסמך מעוצב",
             href: "/signup/private/kyc",
           },
           {
@@ -100,10 +104,33 @@ describe("onboarding links", () => {
     const internal = customerTypes.flatMap((customer) =>
       customer.documents.filter((document) => document.href.startsWith("/")),
     );
-    expect(internal.map((document) => document.href)).toEqual(["/signup/private/kyc"]);
+    expect(internal.map((document) => document.href)).toEqual([
+      "/signup/private/kyc-basic",
+      "/signup/private/kyc",
+    ]);
     for (const document of internal) {
-      const [, , type, slug] = document.href.split("/");
-      expect(getSignFormFor(type ?? "", slug ?? "")).toBeDefined();
+      const [, , type, routeSlug] = document.href.split("/");
+      const route = getSignFormRoute(type ?? "", routeSlug ?? "");
+      expect(route).toBeDefined();
+      expect(signFormPath(route!.form.definition, route!.variant)).toBe(document.href);
     }
+  });
+
+  it("offers the private KYC form as a basic row followed by a designed row, both one form", () => {
+    const [basic, designed] = getCustomerType("private")!.documents;
+    expect(basic?.label).toBe("טופס הכרת לקוח - מסמך בסיסי");
+    expect(designed?.label).toBe("טופס הכרת לקוח - מסמך מעוצב");
+    const basicRoute = getSignFormRoute("private", "kyc-basic");
+    const wizardRoute = getSignFormRoute("private", "kyc");
+    expect(basicRoute?.variant).toBe("basic");
+    expect(wizardRoute?.variant).toBe("wizard");
+    expect(basicRoute?.form).toBe(wizardRoute?.form);
+    expect(basicRoute?.form.definition.id).toBe("kyc-private");
+  });
+
+  it("names the KYC form once in the private page's first-step sentence", () => {
+    expect(getCustomerType("private")?.firstFormLabel).toBe("טופס הכרת לקוח");
+    expect(getCustomerType("osek")?.firstFormLabel).toBeUndefined();
+    expect(getCustomerType("corporation")?.firstFormLabel).toBeUndefined();
   });
 });
